@@ -23,3 +23,21 @@ class QueryRequest(BaseModel):
 
 class ClearResult(BaseModel):
     deleted: int
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    username: str
+
+
+class UserOut(BaseModel):
+    id: UUID
+    username: str
+    created_at: datetime
+

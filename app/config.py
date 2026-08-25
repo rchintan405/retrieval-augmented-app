@@ -30,6 +30,13 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     max_upload_pages: int = 200
 
+    # Auth configuration
+    jwt_secret: str = "rag-demo-secret-key-change-in-production-12345"
+    jwt_algorithm: str = "HS256"
+    jwt_expiry_seconds: int = 86400  # 24 hours
+    admin_username: str = "admin@gmail.com"
+    admin_password: str = "adminpassword"
+
 
 @lru_cache
 def get_settings() -> Settings:

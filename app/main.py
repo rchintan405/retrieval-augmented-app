@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import documents, query
+from app.api import auth, documents, query
 from app.db import close_pool, init_pool
 
 
@@ -16,9 +16,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="RAG Demo", lifespan=lifespan)
 
-# Wide open: no auth/multi-user in scope, and the frontend (a static
-# index.html) may be opened directly as a file or served separately — either
-# way it's a different origin from this API.
+# Wide open: the frontend (a static index.html) may be opened directly
+# as a file or served separately — either way it's a different origin from this API.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -26,6 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
 app.include_router(documents.router)
 app.include_router(query.router)
 

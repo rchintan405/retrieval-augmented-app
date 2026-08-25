@@ -10,8 +10,23 @@ const MAX_UPLOAD_MB = 20;
 const ALLOWED_EXTENSIONS = ["pdf", "docx", "csv"];
 
 const POLL_INTERVAL_MS = 1500;
+const TOKEN_KEY = "rag_auth_token";
+const USERNAME_KEY = "rag_auth_username";
 
 // ---------- DOM references ----------
+
+const authOverlay = document.getElementById("auth-overlay");
+const loginForm = document.getElementById("login-form");
+const loginUsername = document.getElementById("login-username");
+const loginPassword = document.getElementById("login-password");
+const loginSubmitBtn = document.getElementById("login-submit-btn");
+const loginError = document.getElementById("login-error");
+
+const topbarUser = document.getElementById("topbar-user");
+const userAvatar = document.getElementById("user-avatar");
+const userName = document.getElementById("user-name");
+const logoutButton = document.getElementById("logout-button");
+const mainLayout = document.getElementById("main-layout");
 
 const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("file-input");
@@ -27,12 +42,162 @@ const results = document.getElementById("results");
 const answerBox = document.getElementById("answer-box");
 const chunkList = document.getElementById("chunk-list");
 
+// ================== Auth Management ==================
+
+function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+function setToken(token, username) {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USERNAME_KEY, username);
+}
+
+function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USERNAME_KEY);
+}
+
+function getAuthHeaders(customHeaders = {}) {
+  const token = getToken();
+  const headers = { ...customHeaders };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function showLoginModal(errorMessage = "") {
+  authOverlay.hidden = false;
+  mainLayout.hidden = true;
+  topbarUser.hidden = true;
+  if (errorMessage) {
+    loginError.textContent = errorMessage;
+    loginError.hidden = false;
+  } else {
+    loginError.textContent = "";
+    loginError.hidden = true;
+  }
+  loginUsername.focus();
+}
+
+function hideLoginModal() {
+  authOverlay.hidden = true;
+  mainLayout.hidden = false;
+  topbarUser.hidden = false;
+  loginError.textContent = "";
+  loginError.hidden = true;
+  loginForm.reset();
+}
+
+function updateAuthUI(user) {
+  if (user && user.username) {
+    userName.textContent = user.username;
+    userAvatar.textContent = user.username.charAt(0).toUpperCase();
+    hideLoginModal();
+  } else {
+    showLoginModal();
+  }
+}
+
+async function checkAuthStatus() {
+  const token = getToken();
+  if (!token) {
+    showLoginModal();
+    return false;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/me`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) {
+      clearToken();
+      showLoginModal("Session expired. Please sign in again.");
+      return false;
+    }
+    const user = await response.json();
+    updateAuthUI(user);
+    refreshDocuments().catch((err) => {
+      documentsEmptyHint.textContent = `Could not load documents: ${err.message}`;
+      documentsEmptyHint.hidden = false;
+    });
+    return true;
+  } catch (err) {
+    clearToken();
+    showLoginModal("Unable to connect to server. Please try again.");
+    return false;
+  }
+}
+
+async function handleLogin(event) {
+  event.preventDefault();
+  const username = loginUsername.value.trim();
+  const password = loginPassword.value;
+
+  if (!username || !password) return;
+
+  loginSubmitBtn.disabled = true;
+  const btnText = loginSubmitBtn.querySelector(".btn-text");
+  const btnLoader = loginSubmitBtn.querySelector(".btn-loader");
+  if (btnText) btnText.textContent = "Signing in…";
+  if (btnLoader) btnLoader.hidden = false;
+  loginError.hidden = true;
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(data.detail || `Login failed (${response.status})`);
+    }
+
+    setToken(data.access_token, data.username);
+    updateAuthUI({ username: data.username });
+
+    refreshDocuments().catch((err) => {
+      documentsEmptyHint.textContent = `Could not load documents: ${err.message}`;
+      documentsEmptyHint.hidden = false;
+    });
+  } catch (err) {
+    loginError.textContent = err.message || "Failed to sign in.";
+    loginError.hidden = false;
+  } finally {
+    loginSubmitBtn.disabled = false;
+    if (btnText) btnText.textContent = "Sign In";
+    if (btnLoader) btnLoader.hidden = true;
+  }
+}
+
+function handleLogout() {
+  if (pollHandle) {
+    clearTimeout(pollHandle);
+    pollHandle = null;
+  }
+  clearToken();
+  resetQueryUI();
+  documentList.querySelectorAll(".document-row").forEach((el) => el.remove());
+  documentsEmptyHint.hidden = false;
+  showLoginModal();
+}
+
 // ================== Documents ==================
 
 let pollHandle = null;
 
 async function fetchDocuments() {
-  const response = await fetch(`${API_BASE}/documents`);
+  const response = await fetch(`${API_BASE}/documents`, {
+    headers: getAuthHeaders(),
+  });
+  if (response.status === 401) {
+    handleLogout();
+    throw new Error("Unauthorized");
+  }
   if (!response.ok) throw new Error(`Failed to load documents (${response.status})`);
   return response.json();
 }
@@ -102,6 +267,7 @@ function renderDocuments(docs) {
 }
 
 async function refreshDocuments() {
+  if (!getToken()) return [];
   const docs = await fetchDocuments();
   renderDocuments(docs);
 
@@ -122,7 +288,14 @@ function ensurePolling() {
 
 async function deleteDocument(id) {
   try {
-    const response = await fetch(`${API_BASE}/documents/${id}`, { method: "DELETE" });
+    const response = await fetch(`${API_BASE}/documents/${id}`, {
+      method: "DELETE",
+      headers: getAuthHeaders(),
+    });
+    if (response.status === 401) {
+      handleLogout();
+      return;
+    }
     if (!response.ok && response.status !== 404) {
       throw new Error(`Delete failed (${response.status})`);
     }
@@ -133,11 +306,20 @@ async function deleteDocument(id) {
 }
 
 async function viewDocument(doc) {
-  const url = `${API_BASE}/documents/${doc.id}/file`;
+  const token = getToken();
+  const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
+  const url = `${API_BASE}/documents/${doc.id}/file${tokenQuery}`;
   try {
     // HEAD first so a missing file (e.g. uploaded before this feature
     // existed) shows a clear message instead of a bare browser 404 tab.
-    const head = await fetch(url, { method: "HEAD" });
+    const head = await fetch(url, {
+      method: "HEAD",
+      headers: getAuthHeaders(),
+    });
+    if (head.status === 401) {
+      handleLogout();
+      return;
+    }
     if (!head.ok) {
       throw new Error(
         head.status === 404
@@ -159,7 +341,14 @@ async function clearAllData() {
 
   clearButton.disabled = true;
   try {
-    const response = await fetch(`${API_BASE}/documents/clear`, { method: "POST" });
+    const response = await fetch(`${API_BASE}/documents/clear`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+    });
+    if (response.status === 401) {
+      handleLogout();
+      return;
+    }
     if (!response.ok) throw new Error(`Clear failed (${response.status})`);
     const result = await response.json();
 
@@ -196,7 +385,15 @@ async function uploadFile(file) {
   formData.append("file", file);
 
   try {
-    const response = await fetch(`${API_BASE}/documents`, { method: "POST", body: formData });
+    const response = await fetch(`${API_BASE}/documents`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: formData,
+    });
+    if (response.status === 401) {
+      handleLogout();
+      return;
+    }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(body.detail || `Upload failed (${response.status})`);
@@ -251,9 +448,13 @@ function parseSseEvent(raw) {
 async function streamQuery(question, handlers) {
   const response = await fetch(`${API_BASE}/query`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ question }),
   });
+  if (response.status === 401) {
+    handleLogout();
+    throw new Error("Authentication required. Please sign in again.");
+  }
   if (!response.ok || !response.body) {
     throw new Error(`Request failed (${response.status})`);
   }
@@ -458,9 +659,9 @@ async function handleQuerySubmit(event) {
 // ================== Init ==================
 
 setupDropzone();
+loginForm.addEventListener("submit", handleLogin);
+logoutButton.addEventListener("click", handleLogout);
 queryForm.addEventListener("submit", handleQuerySubmit);
 clearButton.addEventListener("click", clearAllData);
-refreshDocuments().catch((err) => {
-  documentsEmptyHint.textContent = `Could not load documents: ${err.message}`;
-  documentsEmptyHint.hidden = false;
-});
+
+checkAuthStatus();

@@ -1,16 +1,17 @@
-import json
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 import anthropic
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
+from app.api.auth import get_current_user
 from app.config import settings
 from app.db import get_pool
 from app.generation.answer import stream_answer
 from app.retrieval.embeddings import embed_query
 from app.retrieval.search import search_chunks
-from app.schemas import QueryRequest
+from app.schemas import QueryRequest, UserOut
 
 router = APIRouter(tags=["query"])
 
@@ -20,7 +21,10 @@ def _sse(event: str, data: dict) -> str:
 
 
 @router.post("/query")
-async def query(request: QueryRequest) -> StreamingResponse:
+async def query(
+    request: QueryRequest,
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+) -> StreamingResponse:
     async def event_stream() -> AsyncIterator[str]:
         # Tracks whether the 'retrieval' event already went out, so a later
         # failure can be reported as "retrieval worked, generation didn't"

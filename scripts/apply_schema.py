@@ -10,6 +10,7 @@ import asyncio
 from pathlib import Path
 
 import asyncpg
+import bcrypt
 
 from app.config import settings
 
@@ -22,6 +23,23 @@ async def main() -> None:
     try:
         await conn.execute(sql)
         print(f"Schema applied from {SCHEMA_PATH}")
+
+        # Seed admin user if it does not already exist
+        admin_user = await conn.fetchrow(
+            "SELECT id FROM users WHERE username = $1", settings.admin_username
+        )
+        if admin_user is None:
+            hashed_pw = bcrypt.hashpw(
+                settings.admin_password.encode("utf-8"), bcrypt.gensalt()
+            ).decode("utf-8")
+            await conn.execute(
+                "INSERT INTO users (username, password_hash) VALUES ($1, $2)",
+                settings.admin_username,
+                hashed_pw,
+            )
+            print(f"Admin user seeded: '{settings.admin_username}'")
+        else:
+            print(f"Admin user '{settings.admin_username}' already exists.")
 
         tables = await conn.fetch(
             "SELECT table_name FROM information_schema.tables "

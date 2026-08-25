@@ -16,6 +16,8 @@ dependencies = [
     "tiktoken>=0.8",
     "pgvector>=0.3.6",
     "numpy>=1.26",
+    "bcrypt>=4.0",
+    "pyjwt>=2.8",
 ]
 
 [build-system]

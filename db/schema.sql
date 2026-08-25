@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS documents (
     uploaded_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS users (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    username      TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- embedding is VECTOR(1536) to match OpenAI text-embedding-3-small's output
 -- dimension. If EMBEDDING_MODEL ever changes to a model with a different
 -- output size, this column (and the HNSW index below) must be recreated and

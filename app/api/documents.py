@@ -1,13 +1,15 @@
 from pathlib import Path
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, File, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from app.api.auth import get_current_user
 from app.config import settings
 from app.db import get_pool
 from app.ingestion.pipeline import ingest_document
-from app.schemas import ClearResult, DocumentOut
+from app.schemas import ClearResult, DocumentOut, UserOut
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -43,7 +45,11 @@ def _resolve_file_type(filename: str | None) -> str | None:
 
 
 @router.post("", response_model=DocumentOut, status_code=202)
-async def upload_document(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+async def upload_document(
+    background_tasks: BackgroundTasks,
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+    file: UploadFile = File(...),
+):
     file_type = _resolve_file_type(file.filename)
     if file_type is None:
         raise HTTPException(400, "Unsupported file type. Upload a PDF, DOCX, or CSV.")
@@ -84,7 +90,9 @@ async def upload_document(background_tasks: BackgroundTasks, file: UploadFile = 
 
 
 @router.get("", response_model=list[DocumentOut])
-async def list_documents():
+async def list_documents(
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+):
     pool = get_pool()
     async with pool.acquire() as conn:
         rows = await conn.fetch(
@@ -98,7 +106,9 @@ async def list_documents():
 
 
 @router.post("/clear", response_model=ClearResult)
-async def clear_documents():
+async def clear_documents(
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+):
     """Deletes every document except PROTECTED_FILENAME — used by the
     frontend's "Clear Data" button to reset to a known state without losing
     the seed sample."""
@@ -114,7 +124,10 @@ async def clear_documents():
 
 
 @router.api_route("/{document_id}/file", methods=["GET", "HEAD"])
-async def get_document_file(document_id: UUID):
+async def get_document_file(
+    document_id: UUID,
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+):
     pool = get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
@@ -140,7 +153,10 @@ async def get_document_file(document_id: UUID):
 
 
 @router.delete("/{document_id}", status_code=204)
-async def delete_document(document_id: UUID):
+async def delete_document(
+    document_id: UUID,
+    current_user: Annotated[UserOut, Depends(get_current_user)],
+):
     pool = get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
