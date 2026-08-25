@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag-demo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: raguser
+      POSTGRES_PASSWORD: ragpassword
+      POSTGRES_DB: ragdemo
+    ports:
+      - "5432:5432"
+    volumes:
+      - rag_demo_pgdata:/var/lib/postgresql/data
+
+volumes:
+  rag_demo_pgdata:

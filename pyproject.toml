@@ -1,0 +1,26 @@
+[project]
+name = "rag-demo"
+version = "0.1.0"
+description = "Minimal RAG demo: FastAPI + pgvector + Claude generation + OpenAI embeddings"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "asyncpg>=0.30",
+    "pydantic-settings>=2.6",
+    "anthropic>=0.40",
+    "openai>=1.55",
+    "python-multipart>=0.0.12",
+    "pypdf>=5.1",
+    "python-docx>=1.1",
+    "tiktoken>=0.8",
+    "pgvector>=0.3.6",
+    "numpy>=1.26",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]

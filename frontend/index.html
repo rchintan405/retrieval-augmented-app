@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>RAG Demo</h1>
+    <p class="subtitle">Upload documents, ask questions, see exactly what was retrieved.</p>
+  </header>
+
+  <main class="layout">
+    <aside class="panel documents-panel">
+      <div class="panel-header">
+        <h2>Documents</h2>
+        <button type="button" class="clear-button" id="clear-button">Clear Data</button>
+      </div>
+
+      <label class="dropzone" id="dropzone" for="file-input">
+        <input type="file" id="file-input" accept=".pdf,.docx,.csv" hidden />
+        <div class="dropzone-content">
+          <span class="dropzone-icon" aria-hidden="true">&#8593;</span>
+          <span>Drop a PDF, DOCX, or CSV here, or click to browse</span>
+          <span class="dropzone-hint">Max 20MB, 200 pages</span>
+        </div>
+      </label>
+
+      <ul class="document-list" id="document-list">
+        <li class="empty-hint" id="documents-empty-hint">No documents uploaded yet.</li>
+      </ul>
+    </aside>
+
+    <section class="panel query-panel">
+      <h2>Ask a question</h2>
+
+      <form id="query-form" class="query-form">
+        <textarea
+          id="question-input"
+          placeholder="Ask something about your uploaded documents…"
+          rows="2"
+          required
+        ></textarea>
+        <button type="submit" id="ask-button">Ask</button>
+      </form>
+
+      <p class="status-line" id="status-line" aria-live="polite"></p>
+
+      <div class="results" id="results" hidden>
+        <div class="results-column">
+          <h3>Answer</h3>
+          <div class="answer-box" id="answer-box" aria-live="polite"></div>
+        </div>
+        <div class="results-column">
+          <h3>Retrieved context</h3>
+          <ol class="chunk-list" id="chunk-list"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

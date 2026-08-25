@@ -1,0 +1,26 @@
+product_id,name,category,price_usd,in_stock
+1,Trail Runner Jacket,Outerwear,89.99,true
+2,Merino Wool Socks,Accessories,14.50,true
+3,Insulated Water Bottle,Gear,24.00,true
+4,Lightweight Tent 2P,Shelter,219.99,false
+5,Camp Stove Compact,Cooking,45.75,true
+6,Down Sleeping Bag,Sleep,159.00,true
+7,Trekking Poles Pair,Gear,64.99,true
+8,Headlamp 300 Lumen,Electronics,32.50,true
+9,Rain Fly Cover,Shelter,29.99,false
+10,Backpack 45L,Gear,149.00,true
+11,First Aid Kit Compact,Safety,19.99,true
+12,Water Filter Straw,Gear,21.50,true
+13,Camp Chair Folding,Comfort,39.99,true
+14,Bear Canister,Safety,74.00,false
+15,Trail Mix Family Pack,Food,8.99,true
+16,Freeze Dried Meal Kit,Food,11.25,true
+17,Ultralight Tarp,Shelter,54.99,true
+18,Fleece Base Layer,Outerwear,42.00,true
+19,GPS Handheld Unit,Electronics,199.99,false
+20,Portable Solar Charger,Electronics,58.50,true
+21,Camp Lantern LED,Electronics,27.99,true
+22,Insect Repellent Spray,Safety,9.50,true
+23,Trekking Sandals,Footwear,49.99,true
+24,Compression Sacks Set,Gear,18.75,true
+25,Camp Towel Quick-Dry,Comfort,12.99,true
